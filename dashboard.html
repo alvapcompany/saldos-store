@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Saldos-Store | Panel de Clics y Métricas</title>
+  <script>document.write('<link rel="stylesheet" href="https://alvapcompany.github.io/linktrees/client/dashboard.css?_cb=' + Date.now() + '">');</script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Pantalla de Bloqueo por Contraseña para el Cliente -->
+  <div id="clientLockScreen" style="display: flex; position: fixed; inset: 0; background: rgba(7, 10, 18, 0.94); z-index: 99999; backdrop-filter: blur(14px); align-items: center; justify-content: center;">
+    <div style="background: #111827; border: 1px solid #374151; padding: 36px 28px; border-radius: 20px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 25px 60px rgba(0,0,0,0.8);">
+      <div style="width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, #4f46e5, #6366f1); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 1.6rem; color: #fff;">
+        <i class="fas fa-lock"></i>
+      </div>
+      <h2 id="lockBizName" style="font-size: 1.3rem; font-weight: 700; color: #fff; margin-bottom: 6px;">Panel Privado</h2>
+      <p style="font-size: 0.85rem; color: #9ca3af; margin-bottom: 22px;">Ingresa la contraseña asignada a tu negocio para consultar métricas y clics por botón.</p>
+      
+      <form id="clientLoginForm" onsubmit="handleClientLogin(event)">
+        <div style="margin-bottom: 14px;">
+          <input type="password" id="clientSecretInput" placeholder="Contraseña de acceso" required style="width: 100%; box-sizing: border-box; padding: 12px 16px; font-size: 1rem; border-radius: 12px; background: #1f293d; color: #fff; border: 1px solid #4b5563; outline: none;" autofocus>
+        </div>
+        <div id="clientErrorMsg" style="display: none; color: #ef4444; font-size: 0.82rem; margin-bottom: 14px; font-weight: 600;">
+          <i class="fas fa-exclamation-circle"></i> Contraseña incorrecta.
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 0.95rem; border-radius: 12px; background: #6366f1; color: #fff; border: none; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+          <i class="fas fa-unlock"></i> Acceder a mis Métricas
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="dashboard-container">
+    
+    <!-- Header del Negocio -->
+    <header class="dash-header">
+      <div class="biz-profile">
+        <img id="bizAvatar" class="biz-avatar" src="https://via.placeholder.com/150" alt="Logo">
+        <div class="biz-info">
+          <h1 id="bizTitle">Saldos-Store</h1>
+          <p id="bizCategory">Outlet de Costco</p>
+        </div>
+      </div>
+
+      <div class="dash-actions">
+        <a id="btnViewProfile" href="https://alvapcompany.github.io/saldos-store/" target="_blank" class="btn btn-secondary">
+          <i class="fas fa-external-link-alt"></i> Ver Mi Linktree
+        </a>
+        <button id="btnLockDashboard" onclick="lockClientDashboard()" class="btn btn-secondary" style="display: none; color: #ef4444; border-color: #374151; padding: 10px 14px;" title="Cerrar sesión del panel">
+          <i class="fas fa-lock"></i> Salir
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de Filtros por Día, Semana, Mes e Histórico -->
+    <section class="filter-bar-card">
+      <div class="filter-bar-left">
+        <span class="filter-bar-title"><i class="fas fa-calendar-alt" style="color: #6366f1;"></i> Filtrar por periodo:</span>
+        <div class="period-Quick-btns">
+          <button type="button" id="filterBtnDay" class="period-btn" onclick="setDashboardPeriod('day')">📅 Hoy</button>
+          <button type="button" id="filterBtnWeek" class="period-btn" onclick="setDashboardPeriod('week')">📆 Semana (7d)</button>
+          <button type="button" id="filterBtnMonth" class="period-btn" onclick="setDashboardPeriod('month')">🗓️ Mes (30d)</button>
+          <button type="button" id="filterBtnAll" class="period-btn active" onclick="setDashboardPeriod('all')">📊 Todo</button>
+        </div>
+      </div>
+      <div class="filter-bar-right">
+        <label for="customDateFilter" class="filter-date-label">Día exacto:</label>
+        <input type="date" id="customDateFilter" class="filter-date-input" onchange="setCustomDashboardDate(this.value)">
+        <span id="activePeriodBadge" class="active-period-badge">Mostrando: Histórico completo</span>
+      </div>
+    </section>
+
+    <!-- KPI Grid de Métricas Clave -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>Visitas Totales</span>
+          <div class="kpi-icon" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">
+            <i class="fas fa-eye"></i>
+          </div>
+        </div>
+        <div id="kpiTotalViews" class="kpi-value">0</div>
+        <div class="kpi-trend">
+          <i class="fas fa-arrow-up"></i> +14.2% vs semana anterior
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>Visitantes Únicos</span>
+          <div class="kpi-icon" style="background: rgba(168, 85, 247, 0.15); color: #c084fc;">
+            <i class="fas fa-users"></i>
+          </div>
+        </div>
+        <div id="kpiUniqueVisitors" class="kpi-value">0</div>
+        <div class="kpi-trend">
+          <i class="fas fa-mobile-alt"></i> Personas distintas interesadas
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>Clics en Botones</span>
+          <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">
+            <i class="fas fa-mouse-pointer"></i>
+          </div>
+        </div>
+        <div id="kpiTotalClicks" class="kpi-value">0</div>
+        <div class="kpi-trend" style="color: #34d399;">
+          <i class="fas fa-check"></i> Clientes derivados a tus redes
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span>% de personas que dan clic</span>
+          <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+            <i class="fas fa-bolt"></i>
+          </div>
+        </div>
+        <div id="kpiCtr" class="kpi-value">0%</div>
+        <div class="kpi-trend" style="color: #fbbf24;">
+          <i class="fas fa-fire"></i> Alto interés por cliente
+        </div>
+      </div>
+    </section>
+
+    <!-- Gráficos de Analíticas -->
+    <section class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title"><i class="fas fa-chart-area" style="color: #6366f1;"></i> Visitas vs Clics en el Tiempo</div>
+          <span id="timelinePeriodSubtitle" style="font-size: 0.78rem; color: #9ca3af;">Historial por fecha</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="timelineChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title"><i class="fas fa-pie-chart" style="color: #10b981;"></i> Clics por Canal</div>
+          <span style="font-size: 0.78rem; color: #9ca3af;">WhatsApp, Redes, GPS</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="buttonsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección 1: Desglose Detallado de Clics por Botón -->
+    <section class="buttons-breakdown-section">
+      <div class="breakdown-header">
+        <div>
+          <h2 style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-mouse-pointer" style="color: #10b981;"></i> 🎯 Desglose Detallado de Clics por Botón
+          </h2>
+          <p style="font-size: 0.85rem; color: #9ca3af; margin-top: 4px;">
+            Conteo exacto de cuántos clics recibe cada enlace configurado en tu Linktree NFC.
+          </p>
+        </div>
+        <div class="breakdown-summary-pills">
+          <div class="summary-pill">
+            <span class="pill-label">🏆 Más Clicado:</span>
+            <strong id="topButtonBadge">--</strong>
+          </div>
+          <div class="summary-pill">
+            <span class="pill-label">🔗 Botones Activos:</span>
+            <strong id="activeButtonsCount">0</strong>
+          </div>
+          <div class="summary-pill">
+            <span class="pill-label">📊 Total Clics:</span>
+            <strong id="breakdownTotalClicks">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div id="buttonsBreakdownList" class="buttons-breakdown-grid"></div>
+    </section>
+
+    <!-- Sección 2: Tabla de Conteo por Filas (Día / Semana / Mes) Respaldada por Columnas -->
+    <section class="buttons-breakdown-section" style="margin-top: 24px;">
+      <div class="breakdown-header">
+        <div>
+          <h2 style="font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-table" style="color: #6366f1;"></i> 📋 Historial diario de visitas y clics
+          </h2>
+          <p style="font-size: 0.84rem; color: #9ca3af; margin-top: 4px;">
+            Mira cuántas personas visitaron tu tarjeta cada día y qué botones tocaron. Puedes descargarlo para abrirlo en Excel.
+          </p>
+        </div>
+        <div>
+          <button type="button" onclick="exportDailyTableCsv()" class="btn btn-secondary" style="font-size: 0.82rem; padding: 9px 14px;">
+            <i class="fas fa-file-csv" style="color: #10b981;"></i> Descargar para Excel
+          </button>
+        </div>
+      </div>
+      <div class="daily-table-wrapper">
+        <table class="daily-metrics-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Semana</th>
+              <th>Mes</th>
+              <th>Visitas</th>
+              <th>Total de clics</th>
+              <th>% de clics</th>
+              <th>WhatsApp</th>
+              <th>Instagram</th>
+              <th>Facebook</th>
+              <th>TikTok</th>
+              <th>Google Maps</th>
+              <th>Otro enlace</th>
+              <th>Reseñas Google</th>
+            </tr>
+          </thead>
+          <tbody id="dailyMetricsTableBody">
+            <tr><td colspan="13" style="text-align: center; padding: 20px; color: #9ca3af;">Cargando registros...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Sección 3: Personalizar Diseño, Colores y Orden de Botones (Sin editar contenido) -->
+    <section class="buttons-breakdown-section" style="margin-top: 24px;">
+      <div class="breakdown-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h2 style="font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <i class="fas fa-palette" style="color: var(--primary);"></i> 🎨 Personalizar diseño, colores y orden
+            <span id="clientActiveThemeBadge" class="active-period-badge" style="font-size: 0.74rem;">Diseño: --</span>
+          </h2>
+          <p style="font-size: 0.84rem; color: #9ca3af; margin-top: 4px;">
+            Elige entre 300 diseños distintos o cambia el estilo, los colores y el orden de tus botones (sin modificar textos ni enlaces).
+          </p>
+        </div>
+        <button type="button" id="btnSaveClientDesign" onclick="saveClientDesign()" class="btn btn-primary" style="font-size: 0.85rem;">
+          <i class="fas fa-save"></i> Guardar diseño
+        </button>
+      </div>
+
+      <!-- Bloque 1: Galería de Diseños con botón Cambiar -->
+      <div style="margin-bottom: 22px;">
+        <div style="font-size: 0.92rem; font-weight: 700; margin-bottom: 10px;">1. Elige un Diseño de Plantilla</div>
+        <div id="clientThemeFilters" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
+          <button type="button" class="period-btn active" data-client-filter="all" onclick="filterClientThemes('all')">Todos (300)</button>
+          <button type="button" class="period-btn" data-client-filter="dark" onclick="filterClientThemes('dark')">🌙 Oscuros & Cyber</button>
+          <button type="button" class="period-btn" data-client-filter="light" onclick="filterClientThemes('light')">☀️ Claros & Salud</button>
+          <button type="button" class="period-btn" data-client-filter="luxury" onclick="filterClientThemes('luxury')">👑 Lujo & Joyas</button>
+          <button type="button" class="period-btn" data-client-filter="gastro" onclick="filterClientThemes('gastro')">🍽️ Gastro & Cafés</button>
+          <button type="button" class="period-btn" data-client-filter="creative" onclick="filterClientThemes('creative')">🎨 Creativos & Neón</button>
+        </div>
+        <div id="clientThemesGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 310px; overflow-y: auto; padding-right: 4px;">
+          <p style="font-size: 0.84rem; color: #9ca3af;">Cargando diseños...</p>
+        </div>
+      </div>
+
+      <!-- Bloque 2: Estilo de Botones con botón Cambiar -->
+      <div style="margin-bottom: 22px;">
+        <div style="font-size: 0.92rem; font-weight: 700; margin-bottom: 10px;">2. Estilo de Botones</div>
+        <div id="clientButtonStylesGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;"></div>
+      </div>
+
+      <!-- Bloque 3: Colores personalizados y Orden de Botones -->
+      <div>
+        <div style="font-size: 0.92rem; font-weight: 700; margin-bottom: 10px;">3. Colores Personalizados y Orden de Botones</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+          <div style="background: #0b1120; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 0.86rem; font-weight: 600;">Color principal</span>
+            <input type="color" id="clientColorPrimary" value="#6366f1" style="width: 42px; height: 32px; border: none; border-radius: 8px; background: transparent; cursor: pointer;">
+          </div>
+          <div style="background: #0b1120; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-size: 0.86rem; font-weight: 600;">Color secundario</span>
+            <input type="color" id="clientColorAccent" value="#a855f7" style="width: 42px; height: 32px; border: none; border-radius: 8px; background: transparent; cursor: pointer;">
+          </div>
+        </div>
+
+        <div id="clientButtonOrderList" style="display: flex; flex-direction: column; gap: 8px;">
+          <p style="font-size: 0.84rem; color: #9ca3af;">Cargando botones...</p>
+        </div>
+      </div>
+      <div id="clientDesignStatus" style="margin-top: 12px; font-size: 0.84rem; color: #34d399; display: none;"></div>
+    </section>
+
+  </div>
+
+  <script>
+    window.STANDALONE_REPO = true;
+    window.STANDALONE_BUSINESS_ID = "saldos-store";
+    window.INITIAL_BUSINESS = {"id":"saldos-store","github_repo":"saldos-store","gas_url":"https://script.google.com/macros/s/AKfycbxBcbAkwfeyGWMJIEMO6_hZv5ZNOYrtxMerSYLRPDfObHHJsH_6g_Pa-QWLI9xub0OA/exec","deploy_individual_repo":true,"repo_url":"https://github.com/alvapcompany/saldos-store","pages_url":"https://alvapcompany.github.io/saldos-store/","dashboard_url":"https://alvapcompany.github.io/saldos-store/dashboard.html","nombre_negocio":"Saldos-Store","categoria":"Outlet de Costco","descripcion":"Venta de Articulos de Costco sin membresia","avatar_url":"https://cdn.jsdelivr.net/gh/alvapcompany/imagenes@main/logos/saldos-store.webp","portada_url":"https://cdn.jsdelivr.net/gh/alvapcompany/imagenes@main/portadas/saldos-storefondo.webp","tema":"gastro-style-56","boton_whatsapp":"https://chat.whatsapp.com/Kq9o0fIdbq17NdF5TcqPzf?s=sh&p=a&iam=2","boton_facebook":"https://www.facebook.com/share/1JHC9SyHMa/","boton_instagram":"https://www.instagram.com/saldostore?cnvx=MTFqamdxNjRraHZraQ==","boton_tiktok":"https://www.tiktok.com/@saldostore?_r=1&_t=ZS-9CFtUHq9Zlx","boton_ubicacion":"https://maps.app.goo.gl/Lmmg2Jboqb9MS7GfA","boton_extra_label":"","boton_extra_url":"","color_primario":"#1a7f06","color_acento":"#ff7300","color_btn_whatsapp":"#25d366","color_btn_instagram":"#e1306c","color_btn_facebook":"#1877f2","color_btn_tiktok":"#fe2c55","color_btn_ubicacion":"#ea4335","color_btn_extra":"#eab308","estilo_botones":"border_glow","link_google_negocio":"https://g.page/r/CbCE5mHC0y4fEBE/review","password":"S4ld0s-St0r3.","botones_adicionales":[],"custom_colors_active":false,"fecha_actualizacion":"2026-12-15T19:53:03.213Z"};
+  </script>
+  <script>document.write('<script src="https://alvapcompany.github.io/linktrees/config.js?_cb=' + Date.now() + '"><\/script>');</script>
+  <script>document.write('<script src="https://alvapcompany.github.io/linktrees/assets/github-sync.js?_cb=' + Date.now() + '"><\/script>');</script>
+  <script>document.write('<script src="https://alvapcompany.github.io/linktrees/client/dashboard.js?_cb=' + Date.now() + '"><\/script>');</script>
+</body>
+</html>
